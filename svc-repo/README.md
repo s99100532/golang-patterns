@@ -17,9 +17,9 @@ Shared pieces used across features: database open/migrate (`internal/shared/db/`
 
 ## Run locally
 
-From this directory (`svc-repo/`):
-
 ```bash
+cd svc-repo
+go mod tidy
 go run ./cmd/api
 ```
 
