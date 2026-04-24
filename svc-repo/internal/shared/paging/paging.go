@@ -22,7 +22,22 @@ func DefaultConfig() Config {
 	}
 }
 
+func normalizeConfig(cfg Config) Config {
+	def := DefaultConfig()
+	if cfg.DefaultLimit <= 0 {
+		cfg.DefaultLimit = def.DefaultLimit
+	}
+	if cfg.MaxLimit <= 0 {
+		cfg.MaxLimit = def.MaxLimit
+	}
+	if cfg.MaxLimit < cfg.DefaultLimit {
+		cfg.MaxLimit = cfg.DefaultLimit
+	}
+	return cfg
+}
+
 func Parse(r *http.Request, cfg Config) (Params, error) {
+	cfg = normalizeConfig(cfg)
 	limit := cfg.DefaultLimit
 	offset := 0
 

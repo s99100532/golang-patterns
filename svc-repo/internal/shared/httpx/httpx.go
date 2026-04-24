@@ -1,7 +1,6 @@
 package httpx
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -25,6 +24,3 @@ func BadRequest(c *gin.Context, message string) { JSONError(c, http.StatusBadReq
 func NotFound(c *gin.Context, message string)   { JSONError(c, http.StatusNotFound, "not_found", message) }
 func Conflict(c *gin.Context, message string)   { JSONError(c, http.StatusConflict, "conflict", message) }
 func Internal(c *gin.Context)                   { JSONError(c, http.StatusInternalServerError, "internal", "internal server error") }
-
-// Is is a small helper so layers can avoid importing errors directly everywhere.
-func Is(err, target error) bool { return errors.Is(err, target) }
