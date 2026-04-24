@@ -12,7 +12,6 @@ import (
 	"svc-repo/internal/product"
 	"svc-repo/internal/product/service"
 	"svc-repo/internal/shared/httpx"
-	"svc-repo/internal/shared/paging"
 )
 
 type Service interface {
@@ -71,7 +70,13 @@ func (h *Handler) Get(c *gin.Context) {
 }
 
 func (h *Handler) List(c *gin.Context) {
-	page, err := paging.Parse(c.Request, paging.DefaultConfig())
+	limit, err := parseOptionalInt(c.Query("limit"), "limit", 1)
+	if err != nil {
+		httpx.BadRequest(c, err.Error())
+		return
+	}
+
+	offset, err := parseOptionalInt(c.Query("offset"), "offset", 0)
 	if err != nil {
 		httpx.BadRequest(c, err.Error())
 		return
@@ -98,8 +103,8 @@ func (h *Handler) List(c *gin.Context) {
 		Query:    strings.TrimSpace(c.Query("query")),
 		MinPrice: minPrice,
 		MaxPrice: maxPrice,
-		Limit:    page.Limit,
-		Offset:   page.Offset,
+		Limit:    limit,
+		Offset:   offset,
 	})
 	if err != nil {
 		writeServiceError(c, err)
@@ -176,6 +181,22 @@ func parseOptionalInt64(raw, name string) (*int64, error) {
 	}
 
 	return &v, nil
+}
+
+func parseOptionalInt(raw, name string, min int) (int, error) {
+	if strings.TrimSpace(raw) == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, errors.New("invalid query param: " + name)
+	}
+	if v < min {
+		return 0, errors.New(name + " must be >= " + strconv.Itoa(min))
+	}
+
+	return v, nil
 }
 
 func writeServiceError(c *gin.Context, err error) {

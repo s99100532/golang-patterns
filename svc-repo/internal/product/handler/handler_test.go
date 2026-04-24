@@ -163,6 +163,30 @@ func TestListParsesFiltersAndPaging(t *testing.T) {
 	}
 }
 
+func TestListLeavesPagingUnsetWhenAbsent(t *testing.T) {
+	router := newTestRouter(t, stubService{
+		createFunc: func(context.Context, service.CreateInput) (product.Product, error) { panic("unexpected create") },
+		getFunc:    func(context.Context, uint) (product.Product, error) { panic("unexpected get") },
+		listFunc: func(_ context.Context, in service.ListInput) ([]product.Product, error) {
+			if in.Limit != 0 || in.Offset != 0 {
+				t.Fatalf("expected unset paging, got %+v", in)
+			}
+			return nil, nil
+		},
+		patchFunc:  func(context.Context, uint, service.PatchInput) (product.Product, error) { panic("unexpected patch") },
+		deleteFunc: func(context.Context, uint) error { panic("unexpected delete") },
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/products", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestPatchMapsConflict(t *testing.T) {
 	router := newTestRouter(t, stubService{
 		createFunc: func(context.Context, service.CreateInput) (product.Product, error) { panic("unexpected create") },

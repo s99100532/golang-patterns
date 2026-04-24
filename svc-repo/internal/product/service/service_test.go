@@ -2,14 +2,17 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"svc-repo/internal/product"
+	"svc-repo/internal/shared/paging"
 )
 
 type memRepo struct {
-	byID map[uint]product.Product
-	next uint
+	byID           map[uint]product.Product
+	next           uint
+	lastListParams ListParams
 }
 
 func newMemRepo() *memRepo {
@@ -17,11 +20,6 @@ func newMemRepo() *memRepo {
 }
 
 func (m *memRepo) Create(ctx context.Context, p product.Product) (product.Product, error) {
-	for _, existing := range m.byID {
-		if existing.SKU == p.SKU {
-			return product.Product{}, ErrSKUConflict
-		}
-	}
 	p.ID = m.next
 	m.next++
 	m.byID[p.ID] = p
@@ -36,6 +34,15 @@ func (m *memRepo) GetByID(ctx context.Context, id uint) (product.Product, error)
 	return p, nil
 }
 
+func (m *memRepo) GetBySKU(ctx context.Context, sku string) (product.Product, error) {
+	for _, p := range m.byID {
+		if p.SKU == sku {
+			return p, nil
+		}
+	}
+	return product.Product{}, ErrNotFound
+}
+
 func (m *memRepo) Update(ctx context.Context, id uint, patch Patch) (product.Product, error) {
 	p, ok := m.byID[id]
 	if !ok {
@@ -45,11 +52,6 @@ func (m *memRepo) Update(ctx context.Context, id uint, patch Patch) (product.Pro
 		p.Name = *patch.Name
 	}
 	if patch.SKU != nil {
-		for _, existing := range m.byID {
-			if existing.SKU == *patch.SKU && existing.ID != id {
-				return product.Product{}, ErrSKUConflict
-			}
-		}
 		p.SKU = *patch.SKU
 	}
 	if patch.PriceCents != nil {
@@ -60,6 +62,7 @@ func (m *memRepo) Update(ctx context.Context, id uint, patch Patch) (product.Pro
 }
 
 func (m *memRepo) List(ctx context.Context, params ListParams) ([]product.Product, error) {
+	m.lastListParams = params
 	out := make([]product.Product, 0, len(m.byID))
 	for _, p := range m.byID {
 		out = append(out, p)
@@ -93,6 +96,9 @@ func TestCreateEnforcesSKUUniqueness(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected conflict")
 	}
+	if !errors.Is(err, ErrSKUConflict) {
+		t.Fatalf("expected sku conflict, got %v", err)
+	}
 }
 
 func TestPatchAllowsPartialUpdate(t *testing.T) {
@@ -118,5 +124,54 @@ func TestPatchRejectsAllNilFields(t *testing.T) {
 	_, err = svc.Patch(context.Background(), created.ID, PatchInput{})
 	if err == nil {
 		t.Fatalf("expected error when all patch fields are nil")
+	}
+}
+
+func TestPatchEnforcesSKUUniqueness(t *testing.T) {
+	svc := New(newMemRepo())
+	_, err := svc.Create(context.Background(), CreateInput{Name: "A", SKU: "SKU1", PriceCents: 100})
+	if err != nil {
+		t.Fatalf("create first: %v", err)
+	}
+	created, err := svc.Create(context.Background(), CreateInput{Name: "B", SKU: "SKU2", PriceCents: 200})
+	if err != nil {
+		t.Fatalf("create second: %v", err)
+	}
+
+	dup := "SKU1"
+	_, err = svc.Patch(context.Background(), created.ID, PatchInput{SKU: &dup})
+	if !errors.Is(err, ErrSKUConflict) {
+		t.Fatalf("expected sku conflict, got %v", err)
+	}
+}
+
+func TestListAppliesDefaultLimitWhenUnset(t *testing.T) {
+	repo := newMemRepo()
+	svc := New(repo)
+
+	_, err := svc.List(context.Background(), ListInput{})
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+
+	if repo.lastListParams.Limit != paging.DefaultConfig().DefaultLimit {
+		t.Fatalf("expected default limit %d, got %d", paging.DefaultConfig().DefaultLimit, repo.lastListParams.Limit)
+	}
+	if repo.lastListParams.Offset != 0 {
+		t.Fatalf("expected offset 0, got %d", repo.lastListParams.Offset)
+	}
+}
+
+func TestListClampsLimitToMax(t *testing.T) {
+	repo := newMemRepo()
+	svc := New(repo)
+
+	_, err := svc.List(context.Background(), ListInput{Limit: paging.DefaultConfig().MaxLimit + 1})
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+
+	if repo.lastListParams.Limit != paging.DefaultConfig().MaxLimit {
+		t.Fatalf("expected max-clamped limit %d, got %d", paging.DefaultConfig().MaxLimit, repo.lastListParams.Limit)
 	}
 }

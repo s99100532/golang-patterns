@@ -6,11 +6,13 @@ import (
 	"strings"
 
 	"svc-repo/internal/product"
+	"svc-repo/internal/shared/paging"
 )
 
 type Repository interface {
 	Create(ctx context.Context, p product.Product) (product.Product, error)
 	GetByID(ctx context.Context, id uint) (product.Product, error)
+	GetBySKU(ctx context.Context, sku string) (product.Product, error)
 	Update(ctx context.Context, id uint, patch Patch) (product.Product, error)
 	List(ctx context.Context, params ListParams) ([]product.Product, error)
 	Delete(ctx context.Context, id uint) error
@@ -45,6 +47,12 @@ func (in CreateInput) validate() error {
 
 func (s *Service) Create(ctx context.Context, in CreateInput) (product.Product, error) {
 	if err := in.validate(); err != nil {
+		return product.Product{}, err
+	}
+
+	if _, err := s.repo.GetBySKU(ctx, strings.TrimSpace(in.SKU)); err == nil {
+		return product.Product{}, ErrSKUConflict
+	} else if !errors.Is(err, ErrNotFound) {
 		return product.Product{}, err
 	}
 
@@ -105,6 +113,17 @@ func (s *Service) Patch(ctx context.Context, id uint, in PatchInput) (product.Pr
 	if err != nil {
 		return product.Product{}, err
 	}
+
+	if patch.SKU != nil {
+		existing, err := s.repo.GetBySKU(ctx, *patch.SKU)
+		if err == nil && existing.ID != id {
+			return product.Product{}, ErrSKUConflict
+		}
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return product.Product{}, err
+		}
+	}
+
 	return s.repo.Update(ctx, id, patch)
 }
 
@@ -125,8 +144,8 @@ type ListParams struct {
 }
 
 func (in ListInput) validate() error {
-	if in.Limit < 1 {
-		return errors.New("limit must be >= 1")
+	if in.Limit < 0 {
+		return errors.New("limit must be >= 0")
 	}
 	if in.Offset < 0 {
 		return errors.New("offset must be >= 0")
@@ -148,11 +167,19 @@ func (s *Service) List(ctx context.Context, in ListInput) ([]product.Product, er
 		return nil, err
 	}
 
+	cfg := paging.DefaultConfig()
+	limit := in.Limit
+	if limit == 0 {
+		limit = cfg.DefaultLimit
+	} else if limit > cfg.MaxLimit {
+		limit = cfg.MaxLimit
+	}
+
 	return s.repo.List(ctx, ListParams{
 		Query:    strings.TrimSpace(in.Query),
 		MinPrice: in.MinPrice,
 		MaxPrice: in.MaxPrice,
-		Limit:    in.Limit,
+		Limit:    limit,
 		Offset:   in.Offset,
 	})
 }

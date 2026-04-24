@@ -40,6 +40,14 @@ func TestGormRepoCreateGetUpdateDelete(t *testing.T) {
 		t.Fatalf("expected created ID")
 	}
 
+	gotBySKU, err := repo.GetBySKU(ctx, "SKU-1")
+	if err != nil {
+		t.Fatalf("get by sku: %v", err)
+	}
+	if gotBySKU.ID != created.ID {
+		t.Fatalf("expected sku lookup to return created product, got %+v", gotBySKU)
+	}
+
 	got, err := repo.GetByID(ctx, created.ID)
 	if err != nil {
 		t.Fatalf("get: %v", err)
@@ -78,6 +86,11 @@ func TestGormRepoMapsNotFound(t *testing.T) {
 	_, err := repo.GetByID(ctx, 999)
 	if !errors.Is(err, service.ErrNotFound) {
 		t.Fatalf("expected get not found, got: %v", err)
+	}
+
+	_, err = repo.GetBySKU(ctx, "missing")
+	if !errors.Is(err, service.ErrNotFound) {
+		t.Fatalf("expected get by sku not found, got: %v", err)
 	}
 
 	name := "Beta"

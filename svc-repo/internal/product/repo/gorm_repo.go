@@ -40,6 +40,17 @@ func (r *GormRepo) GetByID(ctx context.Context, id uint) (product.Product, error
 	return p, nil
 }
 
+func (r *GormRepo) GetBySKU(ctx context.Context, sku string) (product.Product, error) {
+	var p product.Product
+	if err := r.db.WithContext(ctx).Where("sku = ?", sku).First(&p).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return product.Product{}, service.ErrNotFound
+		}
+		return product.Product{}, err
+	}
+	return p, nil
+}
+
 func (r *GormRepo) Update(ctx context.Context, id uint, patch service.Patch) (product.Product, error) {
 	var p product.Product
 	tx := r.db.WithContext(ctx)
