@@ -82,4 +82,4 @@ curl -sS -X DELETE http://localhost:8080/products/1
 go test ./...
 ```
 
-Service tests use an in-memory fake repository; repository tests may use SQLite in memory.
+Service tests use an in-memory fake repository. Repository tests use SQLite with a database file under a temporary directory created by `testing.T.TempDir()` (isolated per test, cleaned up automatically).
