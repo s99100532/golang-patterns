@@ -93,6 +93,10 @@ func (in PatchInput) toPatch() (Patch, error) {
 		patch.PriceCents = in.PriceCents
 	}
 
+	if patch.Name == nil && patch.SKU == nil && patch.PriceCents == nil {
+		return Patch{}, errors.New("patch must set at least one field")
+	}
+
 	return patch, nil
 }
 

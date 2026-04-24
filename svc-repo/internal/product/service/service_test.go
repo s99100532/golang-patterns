@@ -108,3 +108,15 @@ func TestPatchAllowsPartialUpdate(t *testing.T) {
 		t.Fatalf("unexpected updated: %+v", updated)
 	}
 }
+
+func TestPatchRejectsAllNilFields(t *testing.T) {
+	svc := New(newMemRepo())
+	created, err := svc.Create(context.Background(), CreateInput{Name: "A", SKU: "SKU1", PriceCents: 100})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	_, err = svc.Patch(context.Background(), created.ID, PatchInput{})
+	if err == nil {
+		t.Fatalf("expected error when all patch fields are nil")
+	}
+}
