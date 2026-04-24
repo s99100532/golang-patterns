@@ -5,22 +5,23 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
-
-	"svc-repo/internal/shared/db"
 )
 
-func TestBuildRouterWiresProductStack(t *testing.T) {
-	router, err := BuildRouter(db.Config{
-		Path: filepath.Join(t.TempDir(), "products.db"),
-	})
+func TestBuildWiresProductStack(t *testing.T) {
+	t.Setenv("DB_PATH", filepath.Join(t.TempDir(), "products.db"))
+
+	a, err := Build()
 	if err != nil {
-		t.Fatalf("build router: %v", err)
+		t.Fatalf("build: %v", err)
+	}
+	if a == nil || a.Router == nil {
+		t.Fatal("expected non-nil app and router")
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/products/1", nil)
 	rec := httptest.NewRecorder()
 
-	router.ServeHTTP(rec, req)
+	a.Router.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected status 404, got %d body=%s", rec.Code, rec.Body.String())

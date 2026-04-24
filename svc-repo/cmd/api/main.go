@@ -9,12 +9,12 @@ import (
 )
 
 func main() {
-	router, err := app.BuildRouterFromEnv()
+	a, err := app.Build()
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	if err := router.Run(listenAddr()); err != nil {
+	if err := a.Router.Run(listenAddr()); err != nil {
 		log.Fatal(err)
 	}
 }
