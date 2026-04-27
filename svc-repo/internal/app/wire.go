@@ -8,7 +8,9 @@ import (
 	producthandler "svc-repo/internal/product/handler"
 	productrepo "svc-repo/internal/product/repo"
 	productservice "svc-repo/internal/product/service"
+	productservicecache "svc-repo/internal/product/servicecache"
 	shareddb "svc-repo/internal/shared/db"
+	"svc-repo/internal/shared/redisx"
 )
 
 // App is the HTTP server surface plus resources held for the process lifetime.
@@ -30,7 +32,15 @@ func Build() (*App, error) {
 
 	productRepo := productrepo.New(gdb)
 	productService := productservice.New(productRepo)
-	productHandler := producthandler.New(productService)
+
+	var svc producthandler.Service = productService
+	if cfg, ok := redisx.ConfigFromEnv(); ok {
+		redisClient := redisx.NewClient(cfg)
+		cache := productservicecache.NewRedisCache(redisClient)
+		svc = productservicecache.New(productService, cache, productservicecache.ConfigFromEnv())
+	}
+
+	productHandler := producthandler.New(svc)
 
 	return &App{
 		Router: NewRouter(productHandler),

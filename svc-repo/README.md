@@ -31,6 +31,10 @@ The server listens on the configured port (see below). SQLite is used by default
 | --------- | ----------- | ------------------------------------------------ |
 | `PORT`    | `8080`      | TCP port the API binds to (`:PORT`).             |
 | `DB_PATH` | `./data.db` | SQLite file path passed to GORM.                 |
+| `REDIS_ADDR` | *(empty)* | If set, enables Redis cache for `GET /products/:id` (format `host:port`). |
+| `REDIS_PASSWORD` | *(empty)* | Optional Redis password. |
+| `REDIS_DB` | `0` | Redis database number. |
+| `PRODUCT_GET_TTL` | `30s` | TTL for cached `GET /products/:id` responses. |
 
 Examples:
 
